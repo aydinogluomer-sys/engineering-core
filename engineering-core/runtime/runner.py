@@ -195,15 +195,26 @@ def _exited(process: subprocess.Popen, group_scope: bool) -> bool:
     return os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
 
 
-def _terminate(process: subprocess.Popen, group_scope: bool) -> None:
-    try:
-        if group_scope:
-            _exited(process, group_scope)
+def _terminate(process: subprocess.Popen, group_scope: bool) -> bool:
+    """Stop the process and report whether group cleanup was available."""
+    if group_scope:
+        _exited(process, group_scope)
+        try:
             os.killpg(process.pid, signal.SIGKILL)
-        elif process.poll() is None:
+        except ProcessLookupError:
+            return True
+        except PermissionError:
+            # The kernel can deny the group signal even after the leader exits.
+            # Fall back to the child without claiming descendant cleanup.
+            pass
+        else:
+            return True
+    try:
+        if process.poll() is None:
             process.kill()
     except ProcessLookupError:
         pass
+    return False
 
 
 def _capture(
@@ -293,7 +304,6 @@ def run(
     """Run an approved command. A successful exit supplies observations, not verification."""
     started = time.monotonic()
     group_scope = _group_termination_available()
-    scope = "PROCESS_GROUP" if group_scope else "DIRECT_PROCESS"
     boundary = (
         "The host owns sandboxing. Descendant termination is limited to the reported scope.",
         "Path and tool identity are rechecked before launch; changes after that check may race execution.",
@@ -303,6 +313,7 @@ def run(
                output: bytes | None = None, *, incomplete: bool = False) -> RunResult:
         summary, omitted, trimmed = _summarize(output.decode("utf-8")) if output is not None else ((), 0, False)
         verdict = VerificationStatus.BLOCKED if status == OperationStatus.DENIED else VerificationStatus.UNVERIFIED
+        scope = "PROCESS_GROUP" if group_scope else "DIRECT_PROCESS"
         return RunResult(status, verdict, code, int((time.monotonic() - started) * 1000), scope,
                          summary, omitted, trimmed or incomplete,
                          output or b"", hashlib.sha256(output).hexdigest() if output is not None else None,
@@ -367,7 +378,7 @@ def run(
         issue = "process output could not be collected"
     finally:
         try:
-            _terminate(process, group_scope)
+            group_scope = _terminate(process, group_scope)
             process.wait(timeout=0.5)
         except (OSError, subprocess.TimeoutExpired):
             issue = "process termination could not be confirmed"

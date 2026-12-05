@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 from pathlib import Path
+import signal
 import sys
 import tempfile
 import time
@@ -184,7 +185,41 @@ class RunnerTests(unittest.TestCase):
         outcome = self.invoke("import time; time.sleep(5)", timeout=0.15)
         self.assertLess(time.monotonic() - start, 3)
         self.assertEqual(outcome.operation_status, OperationStatus.TIMEOUT, outcome)
-        self.assertEqual(outcome.termination_scope, "DIRECT_PROCESS" if os.name == "nt" else "PROCESS_GROUP")
+        self.assertIsNotNone(outcome.process_exit_code)
+
+    def test_posix_without_group_wait_uses_direct_process_timeout(self):
+        with patch("runtime.runner._group_termination_available", return_value=False), patch(
+            "runtime.runner.os.killpg", create=True,
+        ) as kill_group:
+            outcome = self.invoke("import time; time.sleep(5)", timeout=0.15)
+        self.assertEqual(outcome.operation_status, OperationStatus.TIMEOUT, outcome)
+        self.assertIsNotNone(outcome.process_exit_code)
+        self.assertEqual(outcome.termination_scope, "DIRECT_PROCESS")
+        kill_group.assert_not_called()
+
+    def test_group_signal_denial_preserves_exit_and_bounds_timeout(self):
+        cases = (
+            ("print('completed')", 5, OperationStatus.OK),
+            ("import time; time.sleep(5)", 0.15, OperationStatus.TIMEOUT),
+        )
+        for code, timeout, expected in cases:
+            with self.subTest(expected=expected), patch(
+                "runtime.runner._group_termination_available", return_value=True,
+            ), patch(
+                "runtime.runner._exited", side_effect=lambda child, group: child.poll() is not None,
+            ), patch("runtime.runner.signal.SIGKILL", getattr(signal, "SIGKILL", 9), create=True), patch(
+                "runtime.runner.os.killpg", side_effect=PermissionError, create=True,
+            ) as kill_group:
+                outcome = self.invoke(code, timeout=timeout)
+                kill_group.assert_called_once()
+                self.assertEqual(outcome.operation_status, expected, outcome)
+                self.assertIsNotNone(outcome.process_exit_code)
+                self.assertEqual(outcome.termination_scope, "DIRECT_PROCESS")
+                if expected == OperationStatus.OK:
+                    self.assertEqual(outcome.process_exit_code, 0)
+                    self.assertIn(b"completed", outcome.redacted_output)
+                else:
+                    self.assertIn("timeout", outcome.limitations)
 
     def test_child_retaining_pipes_does_not_stall_capture(self):
         finished = self.project / "descendant-finished"

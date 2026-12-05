@@ -5,6 +5,7 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -49,6 +50,17 @@ class EvidenceTests(unittest.TestCase):
 
     def snapshot(self):
         return snapshot_candidate(self.root, git=self.git, git_sha256=self.git_hash, bindings=self.bindings)
+
+    def test_git_snapshot_survives_denied_group_signal(self):
+        expected = self.snapshot()
+        with patch("runtime.evidence._group_termination_available", return_value=True), patch(
+            "runtime.runner._exited", side_effect=lambda child, group: child.poll() is not None,
+        ), patch("runtime.runner.signal.SIGKILL", getattr(signal, "SIGKILL", 9), create=True), patch(
+            "runtime.runner.os.killpg", side_effect=PermissionError, create=True,
+        ) as kill_group:
+            actual = self.snapshot()
+        self.assertGreater(kill_group.call_count, 0)
+        self.assertEqual(actual, expected)
 
     def collect(self, script: str):
         return self.session.collect(
