@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python: ['3.10', '3.14']
     runs-on: ${{ matrix.os }}
     steps:
@@ -39,12 +39,16 @@ jobs:
         run: python evals/cross-model/test_cross_model_matrix.py
       - name: Run shared harness, trust, state, and Team provenance tests
         run: python -m unittest evals.test_harness_core evals.test_trust evals.test_evidence_state evals.test_team_trust evals.test_sampling evals.test_run_manifest
+      - name: Run evaluator-owned runtime oracle tests
+        run: python -m unittest evals.test_runtime_oracle
       - name: Run deterministic failure-resistance tests
         run: python -m unittest discover -s evals/failure-resistance -p "test_*.py"
       - name: Run repository-validator mutation tests
         run: python scripts/test_validate_repository.py
       - name: Run installer safety tests
         run: python scripts/test_install.py
+      - name: Run optional runtime tests
+        run: python -m unittest discover -s engineering-core/runtime/tests
       - name: Compile Python validation tools
         run: python -m compileall -q engineering-core scripts evals
       - name: Validate public repository hygiene

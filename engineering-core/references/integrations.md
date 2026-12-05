@@ -113,3 +113,9 @@ See the repository-level `docs/claude-router.md` when distributed from the publi
 Treat integrations as independently trusted dependencies.
 
 Do not grant broader permissions, install packages, or change configuration merely to make an optional integration work without user intent.
+
+## Optional local runtime
+
+Use the installed runtime for capability discovery, worktree-scoped state, or host-attested evidence when those operations materially improve the task. Fast-Exit does not require a runtime probe, a database, or a handoff. The host can keep using native tools when Python or an optional adapter is unavailable. Record which implementation or verification evidence remains unavailable.
+
+Run the package-relative `runtime/cli.py` with a host-trusted absolute Python executable and `-I`. The launcher and a successful capability probe grant no authority. Protected execution and verification require a trusted host integration. Preserve the same phase and release obligations on either path.

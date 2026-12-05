@@ -6,6 +6,8 @@
 
 `engineering-core` is a repository-agnostic engineering operating policy for Claude Code. It scales investigation, planning, implementation, debugging, testing, review, and completion evidence to the task’s actual consequence and uncertainty.
 
+Native host tools support Fast-Exit, Standard and Formal Spec Team modes. The optional Python 3.10+ runtime adds capability discovery, SQLite checkpoints and candidate-bound verification for trusted host integrations. See the [runtime commands](docs/hybrid-runtime.md) and [current validation status](docs/current-status.md).
+
 It is intentionally not a domain framework, autonomous release system, hook package, observability service, or mandatory multi-agent workflow.
 
 ## What it provides
@@ -36,7 +38,7 @@ The package separates four concerns:
 | Observability | Optional execution visibility; never correctness proof |
 | Codebase intelligence | Optional context acceleration with native search/read fallbacks |
 
-The installed runtime package is [`engineering-core/`](engineering-core/). Its [`SKILL.md`](engineering-core/SKILL.md) is lean and routes to detailed references only when relevant.
+The installed skill package is [`engineering-core/`](engineering-core/). Its [`SKILL.md`](engineering-core/SKILL.md) is lean and routes to detailed references only when relevant. The [optional Python runtime](docs/hybrid-runtime.md) provides a versioned command interface and local capability discovery. The skill can run through the host's native tools without Python.
 
 ## System maps
 
@@ -48,6 +50,8 @@ These diagrams describe separate responsibilities; arrows mean information or co
 flowchart TB
   U[User and repository authority] --> S[Behavioral skill]
   S --> C[Claude Code execution]
+  S --> R[Optional Python runtime]
+  R --> E
   H[Optional hooks / control plane] --> C
   C --> O[Optional observability]
   I[Optional codebase intelligence] --> S

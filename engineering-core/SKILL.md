@@ -41,6 +41,8 @@ For Team Mode, load [references/formal-spec-team-mode.md](references/formal-spec
 12. Treat exact current authorization as sufficient for the exact action and target after required gates. Do not ask redundantly. Broad, implied, stale, ambiguous, or differently scoped intent is not authority for a consequential action.
 
 ## Adaptive Fast-Exit
+
+Use native host tools for Fast-Exit or when the optional runtime is unavailable. Load [integrations](references/integrations.md) only when runtime or adapter evidence can change the result.
 <!-- policy-id: fast-path -->
 
 Enter only when **all** are evidenced: Low risk; local and reversible behavior; an unambiguous one-sentence contract; a known local precedent or trivial pattern; a narrow focused proof; no risk hard floor; and no trust, authorization, sensitive-data, billing, concurrency, production, irreversible, shared/public-contract, schema, dependency, or design consequence. Line count and file count never establish eligibility.

@@ -16,19 +16,20 @@ sys.path.insert(0, str(ROOT / "evals/failure-resistance"))
 from failure_resistance import capability_matrix, protected_stack_hash, validate_stack_report  # noqa: E402
 from validate_repository import validate_integration_candidate_binding  # noqa: E402
 
-COMMANDS = [
-    [sys.executable, "engineering-core/scripts/validate_skill.py", "engineering-core"],
-    [sys.executable, "engineering-core/scripts/test_validate_skill.py"],
-    [sys.executable, "-m", "unittest", "discover", "-s", "evals", "-p", "test_*.py"],
-    [sys.executable, "-m", "unittest", "discover", "-s", "evals/activation", "-p", "test_*.py"],
-    [sys.executable, "-m", "unittest", "discover", "-s", "evals/formal-spec-team", "-p", "test_*.py"],
-    [sys.executable, "-m", "unittest", "discover", "-s", "evals/cross-model", "-p", "test_*.py"],
-    [sys.executable, "-m", "unittest", "discover", "-s", "evals/failure-resistance", "-p", "test_*.py"],
-    [sys.executable, "scripts/test_install.py"],
-    [sys.executable, "scripts/test_validate_repository.py"],
-    [sys.executable, "scripts/validate_repository.py", "."],
-    [sys.executable, "-m", "compileall", "-q", "engineering-core", "scripts", "evals"],
-]
+COMMANDS = {
+    "skill_structure": ["engineering-core/scripts/validate_skill.py", "engineering-core"],
+    "skill_mutations": ["engineering-core/scripts/test_validate_skill.py"],
+    "core_harness": ["-m", "unittest", "discover", "-s", "evals", "-p", "test_*.py"],
+    "activation_static": ["-m", "unittest", "discover", "-s", "evals/activation", "-p", "test_*.py"],
+    "team_static": ["-m", "unittest", "discover", "-s", "evals/formal-spec-team", "-p", "test_*.py"],
+    "cross_model_static": ["-m", "unittest", "discover", "-s", "evals/cross-model", "-p", "test_*.py"],
+    "failure_resistance_static": ["-m", "unittest", "discover", "-s", "evals/failure-resistance", "-p", "test_*.py"],
+    "installer": ["scripts/test_install.py"],
+    "optional_runtime": ["-m", "unittest", "discover", "-s", "engineering-core/runtime/tests"],
+    "workflow_mutations": ["scripts/test_validate_repository.py"],
+    "repository_hygiene": ["scripts/validate_repository.py", "."],
+    "compile": ["-m", "compileall", "-q", "engineering-core", "scripts", "evals"],
+}
 
 
 def sha256(path: Path) -> str:
@@ -53,9 +54,12 @@ def candidate_manifest(output: Path, root: Path = ROOT) -> dict[str, str]:
 def build(output: Path) -> int:
     output.mkdir(parents=True, exist_ok=True)
     command_rows = []
-    for command in COMMANDS:
+    cells = {}
+    for name, args in COMMANDS.items():
+        command = [sys.executable, *args]
         process = subprocess.run(command, cwd=ROOT, text=True, encoding="utf-8", errors="replace", capture_output=True, check=False)
         command_rows.append({"command": command, "exit_code": process.returncode, "stdout_tail": process.stdout[-4000:], "stderr_tail": process.stderr[-4000:]})
+        cells[name] = process.returncode == 0
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, capture_output=True, check=False).stdout.strip()
     source_paths = [ROOT / "engineering-core/SKILL.md", *sorted((ROOT / "engineering-core/references").glob("*.md"))]
     manifest = candidate_manifest(output)
@@ -73,19 +77,8 @@ def build(output: Path) -> int:
             if integration_report.get("protected_inputs_sha256") != protected_stack_hash(ROOT):
                 integration_errors.append("integration report does not match current protected fixtures/oracles")
             integration_errors.extend(validate_integration_candidate_binding(ROOT, integration_report))
-    cells = {
-        "skill_structure": command_rows[0]["exit_code"] == 0 and command_rows[1]["exit_code"] == 0,
-        "core_harness": command_rows[2]["exit_code"] == 0,
-        "activation_static": command_rows[3]["exit_code"] == 0,
-        "team_static": command_rows[4]["exit_code"] == 0,
-        "cross_model_static": command_rows[5]["exit_code"] == 0,
-        "failure_resistance_static": command_rows[6]["exit_code"] == 0,
-        "installer": command_rows[7]["exit_code"] == 0,
-        "workflow_mutations": command_rows[8]["exit_code"] == 0,
-        "repository_hygiene": command_rows[9]["exit_code"] == 0,
-        "compile": command_rows[10]["exit_code"] == 0,
-        "stack_integrations": not integration_errors,
-    }
+    cells["skill_structure"] = cells["skill_structure"] and cells["skill_mutations"]
+    cells["stack_integrations"] = not integration_errors
     longitudinal_path = ROOT / "evidence/longitudinal/current-run.json"
     longitudinal = json.loads(longitudinal_path.read_text(encoding="utf-8")) if longitudinal_path.is_file() else None
     governance_path = output / "governance.json"

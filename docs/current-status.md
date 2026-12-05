@@ -1,5 +1,11 @@
 # Current validation status
 
+## Hybrid runtime candidate
+
+The local hybrid-runtime worktree extends baseline `90a3c6ca3dbbff70b7c695e1fdc8e6343f28be97`. Windows local checks exercise the optional CLI, guarded invocation, SQLite state, candidate evidence, gate rules, evaluator bridge, handoff reconciliation and launcher. The macOS and Linux runtime cells are defined in CI and require hosted observation for this candidate.
+
+Release readiness is **BLOCKED**. The Windows installer clone fixtures hit a Git-for-Windows sandbox denial. Real stack validation requires access to the Docker Linux engine, which is unavailable in the managed environment. The live model and competitive runs require a finite approved budget. A clean candidate with fresh hosted CI, integration results and independent release audit remains pending. The records below describe the historical v6 baseline.
+
 Canonical status owner. Updated 2026-10-08 during v6 evidence closure. Contract baseline, validated working-tree bytes, published Git identity, integration evidence, hosted CI, live-model evidence, governance, publication, and L5 are deliberately separate.
 
 ## Identity and evidence state

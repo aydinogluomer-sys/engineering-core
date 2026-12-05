@@ -38,6 +38,14 @@ class ValidatorTests(unittest.TestCase):
     def test_real_package(self):
         self.assertEqual(validate(ROOT), [])
 
+    def test_runtime_cannot_import_repository_evals(self):
+        root = self.copy_skill()
+        path = root / "runtime" / "contract.py"
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write("\nimport evals.evidence_state\n")
+        self.assertTrue(any("runtime/contract.py imports unknown external package(s): evals"
+                            in error for error in validate(root)))
+
     def test_stdlib_and_nested_stdlib_imports_are_accepted(self):
         root = self.add_validator_import("import os\nimport urllib.parse")
         self.assertEqual(validate(root), [])

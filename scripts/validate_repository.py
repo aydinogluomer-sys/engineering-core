@@ -284,7 +284,8 @@ def validate_workflow(text: str) -> list[str]:
     job = parsed["jobs"].get("static-validation")
     if not job:
         return errors + ["CI workflow is missing static-validation job"]
-    if not job.get("has_matrix") or "ubuntu-latest" not in job["matrix"].get("os", "") or "windows-latest" not in job["matrix"].get("os", ""):
+    systems = {item.strip().strip("'\"") for item in job["matrix"].get("os", "").strip("[]").split(",")}
+    if not job.get("has_matrix") or not {"ubuntu-latest", "windows-latest", "macos-latest"} <= systems:
         errors.append("CI workflow must structurally define the OS matrix")
     if "'3.10'" not in job["matrix"].get("python", "") or "'3.14'" not in job["matrix"].get("python", ""):
         errors.append("CI workflow must structurally define the Python matrix")
@@ -294,9 +295,20 @@ def validate_workflow(text: str) -> list[str]:
         if len(matching) != 1 or not re.fullmatch(re.escape(action) + r"@[0-9a-f]{40}(?:\s+#\s+v\d+)?", matching[0]):
             errors.append(f"CI action must be pinned to one immutable SHA: {action}")
     commands = "\n".join(step.get("run", "") for step in job["steps"])
-    required_commands = ("test_team_eval.py", "test_cross_model_matrix.py", "evals/failure-resistance", "evals.test_run_manifest", "test_install.py", "test_validate_repository.py", "python scripts/validate_repository.py .")
+    required_commands = (
+        "test_team_eval.py", "test_cross_model_matrix.py", "evals/failure-resistance",
+        "evals.test_run_manifest", "test_install.py", "test_validate_repository.py",
+        "python scripts/validate_repository.py .",
+    )
     for command in required_commands:
         if command not in commands:
+            errors.append(f"CI workflow does not execute required validation: {command}")
+    for command in (
+        "python -m unittest discover -s engineering-core/runtime/tests",
+        "python -m unittest evals.test_runtime_oracle",
+    ):
+        matching = [step for step in job["steps"] if step.get("run") == command]
+        if len(matching) != 1 or matching[0].get("continue-on-error", "false") != "false" or "if" in matching[0]:
             errors.append(f"CI workflow does not execute required validation: {command}")
     return errors
 

@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+case "${ENGINEERING_CORE_PYTHON:-}" in
+    /*) ;;
+    *) printf '%s\n' 'ENGINEERING_CORE_PYTHON must name an absolute, trusted Python executable' >&2; exit 2 ;;
+esac
+if [ ! -f "$ENGINEERING_CORE_PYTHON" ] || [ ! -x "$ENGINEERING_CORE_PYTHON" ]; then
+    printf '%s\n' 'Configured Python executable is unavailable' >&2
+    exit 5
+fi
+case "$0" in
+    /*) launcher_dir=${0%/*} ;;
+    */*) launcher_dir=./${0%/*} ;;
+    *) launcher_dir=. ;;
+esac
+package_dir=$(CDPATH='' cd -P "$launcher_dir/.." && pwd -P)
+exec "$ENGINEERING_CORE_PYTHON" -I "$package_dir/runtime/cli.py" "$@"

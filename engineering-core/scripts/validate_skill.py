@@ -24,6 +24,27 @@ EXPECTED = {
     "references/integrations.md",
     "references/source-synthesis.md",
     "references/evaluation-scenarios.md",
+    "bin/engineering-core",
+    "bin/engineering-core.ps1",
+    "runtime/__init__.py",
+    "runtime/approval.py",
+    "runtime/capabilities.py",
+    "runtime/cli.py",
+    "runtime/continuity.py",
+    "runtime/contract.py",
+    "runtime/evidence.py",
+    "runtime/gate.py",
+    "runtime/runner.py",
+    "runtime/state.py",
+    "runtime/telemetry.py",
+    "runtime/tests/test_approval.py",
+    "runtime/tests/test_capabilities.py",
+    "runtime/tests/test_contract.py",
+    "runtime/tests/test_continuity.py",
+    "runtime/tests/test_evidence.py",
+    "runtime/tests/test_gate.py",
+    "runtime/tests/test_runner.py",
+    "runtime/tests/test_state.py",
     "scripts/validate_skill.py",
     "scripts/test_validate_skill.py",
 }
@@ -128,7 +149,7 @@ def parse_markdown_structure(text: str) -> tuple[list[int], list[str], list[str]
     malformed = [raw for raw in raw_ids if raw not in valid_ids]
     return headings, valid_ids, malformed
 
-def classify_import_roots(path: Path) -> dict[str, str]:
+def classify_import_roots(path: Path, *, package_root: Path | None = None) -> dict[str, str]:
     """Classify imports without importing or executing candidate modules."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     roots: set[tuple[str, bool]] = set()
@@ -153,14 +174,16 @@ def classify_import_roots(path: Path) -> dict[str, str]:
             result[root] = "stdlib"
         elif (script_dir / f"{root}.py").is_file() or (script_dir / root / "__init__.py").is_file():
             result[root] = "local"
+        elif package_root is not None and root == "runtime" and (package_root / root / "__init__.py").is_file():
+            result[root] = "local"
         else:
             result[root] = "unknown external"
     return result
 
 
-def unknown_external_imports(path: Path) -> list[str]:
+def unknown_external_imports(path: Path, *, package_root: Path | None = None) -> list[str]:
     return sorted(
-        root for root, classification in classify_import_roots(path).items()
+        root for root, classification in classify_import_roots(path, package_root=package_root).items()
         if classification == "unknown external"
     )
 
@@ -255,17 +278,17 @@ def validate(root: Path) -> list[str]:
     if re.search(r"\b(CodeGraph|Cartographer|Graphify)\b.{0,100}\b(required|mandatory prerequisite)\b", combined, re.I | re.S):
         errors.append("external code-intelligence provider appears mandatory")
 
-    for py in [root / "scripts/validate_skill.py", root / "scripts/test_validate_skill.py"]:
+    for py in sorted(root / path for path in EXPECTED if path.endswith(".py")):
         if py.exists():
             try:
-                bad = unknown_external_imports(py)
+                bad = unknown_external_imports(py, package_root=root if py.is_relative_to(root / "runtime") else None)
             except SyntaxError as exc:
                 errors.append(f"{py.relative_to(root)} syntax error: {exc}")
             else:
                 if bad:
                     errors.append(
-                        f"{py.relative_to(root)} imports unknown external package(s): {', '.join(bad)}; "
-                        "runtime validation scripts must use only the Python standard library or sibling local modules"
+                        f"{py.relative_to(root).as_posix()} imports unknown external package(s): {', '.join(bad)}; "
+                        "runtime and validator modules must use only the Python standard library or installed local modules"
                     )
 
     return errors
