@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-10-09T05:10:58.650024+00:00",
-  "candidate_commit": "2230311706a9ab84ab3f07eae3b88c90e54f6ab1",
+  "generated_at": "2026-12-05T16:51:29.163591+00:00",
+  "candidate_commit": "5224ca81e4b0898196e5eb8eb2b19790173b1e72",
   "candidate_worktree_clean": true,
   "protected_inputs_sha256": "c42754658701e481c595d1cbcabc7bc6b10a4f910efb02abadd444b4f15146c5",
   "environment": {
@@ -85,14 +85,14 @@
     "browser": {
       "status": "PASS",
       "tool_observed": true,
-      "tool_version": "Playwright 1.64.0; Chromium 154.0.8037.98",
+      "tool_version": "Playwright 1.64.0; Chromium 158.0.8127.88",
       "browser_executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
       "provision_method": "isolated npm exact-version Playwright with discovered local browser",
       "baseline": {
         "exit_code": 1,
         "oracle": {
           "passed": false,
-          "browser_version": "154.0.8037.98",
+          "browser_version": "158.0.8127.88",
           "checks": {
             "rendered": true,
             "disabled": false,
@@ -111,7 +111,7 @@
         "exit_code": 0,
         "oracle": {
           "passed": true,
-          "browser_version": "154.0.8037.98",
+          "browser_version": "158.0.8127.88",
           "checks": {
             "rendered": true,
             "disabled": true,
